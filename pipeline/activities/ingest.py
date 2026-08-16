@@ -23,8 +23,12 @@ def _staging():
 
 
 @activity.defn
-def fetch_and_stage_chunks(ref: S3Ref) -> dict:
-    """Stage 1: download, extract+chunk by file type, persist chunks to MDB (batched)."""
+def fetch_and_stage_chunks(ref: S3Ref, target_collection: str | None = None) -> dict:
+    """Stage 1: download, extract+chunk by file type, persist chunks to MDB (batched).
+
+    target_collection must match the one stage 3 writes to, so the short-circuit
+    below asks about the collection the document would actually land in.
+    """
     obj = s3_client().get_object(Bucket=ref.bucket, Key=ref.key)
     body: bytes = obj["Body"].read()
     content_type = obj.get("ContentType", ref.content_type or "")
@@ -33,7 +37,7 @@ def fetch_and_stage_chunks(ref: S3Ref) -> dict:
     doc_hash = sha256_hex(body)
 
     # Short-circuit: this exact version is already indexed.
-    if knowledge_collection().find_one({"doc_id": doc_id, "doc_content_hash": doc_hash}, {"_id": 1}):
+    if knowledge_collection(target_collection).find_one({"doc_id": doc_id, "doc_content_hash": doc_hash}, {"_id": 1}):
         return {"doc_id": doc_id, "doc_hash": doc_hash, "n": 0, "status": "unchanged"}
 
     extractor = get_extractor(ref.key, content_type)
