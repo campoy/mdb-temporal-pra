@@ -36,7 +36,7 @@ class IngestWorkflow:
         # Stage 1 — fetch + factory chunk + stage in MDB.
         staged = await workflow.execute_activity(
             fetch_and_stage_chunks,
-            ref,
+            args=[ref, target_collection],
             start_to_close_timeout=timedelta(minutes=5),
             retry_policy=RetryPolicy(maximum_attempts=5),
         )
